@@ -188,6 +188,7 @@ Current password is too long|La contraseña actual es demasiado larga
 Current password is incorrect|La contraseña actual es incorrecta
 Password must be between 8 and 128 characters|La contraseña debe tener entre 8 y 128 caracteres
 Cleaned|Limpiado
+Cancelled|Cancelado
 Imported|Importado
 Importing|Importando
 Missing|Pendiente

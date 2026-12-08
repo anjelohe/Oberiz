@@ -57,7 +57,10 @@ pub fn router(state: AppState) -> Router<AppState> {
             "/api/v1/requests",
             get(public_api::list_requests).post(public_api::create_request),
         )
-        .route("/api/v1/requests/{id}", get(public_api::get_request))
+        .route(
+            "/api/v1/requests/{id}",
+            get(public_api::get_request).delete(public_api::delete_request),
+        )
         // A full library snapshot: tens of thousands of episodes fit well
         // within this, while still bounding what one request can allocate.
         .route(

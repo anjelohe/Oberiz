@@ -198,7 +198,7 @@ pub async fn delete_imports(
         return Err((StatusCode::BAD_REQUEST, "Select at least one record".into()));
     }
     let mut query = QueryBuilder::new(
-        "DELETE FROM download_jobs WHERE id NOT IN (SELECT job_id FROM torrent_archives) AND status IN ('duplicate','error','missing','cleaned','rejected') AND id IN (",
+        "DELETE FROM download_jobs WHERE id NOT IN (SELECT job_id FROM torrent_archives) AND status IN ('duplicate','error','missing','cleaned','rejected','cancelled') AND id IN (",
     );
     let mut separated = query.separated(",");
     for id in ids {

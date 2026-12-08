@@ -23,7 +23,7 @@ export function Imports(){
     catch(e){setMessage(e instanceof Error?e.message:String(e))}
     finally{setBusy(null)}
   }
-  const removable=(row:ImportJob)=>!row.torrent_metadata_path?.startsWith('archive:')&&['duplicate','error','missing','cleaned','rejected'].includes(row.status)
+  const removable=(row:ImportJob)=>!row.torrent_metadata_path?.startsWith('archive:')&&['duplicate','error','missing','cleaned','rejected','cancelled'].includes(row.status)
   const removableRows=rows.filter(removable)
   function toggle(id:number,range:boolean){
     if(range&&selectionAnchor!=null){

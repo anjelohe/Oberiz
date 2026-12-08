@@ -214,7 +214,7 @@ pub(crate) async fn create_request_internal(
     } else {
         payload.monitor_mode.as_deref().unwrap_or("all")
     };
-    let media_id = if payload.media_type == "movie" {
+    let (media_id, media_created) = if payload.media_type == "movie" {
         ensure_movie(
             state,
             payload.tmdb_id,
@@ -246,17 +246,18 @@ pub(crate) async fn create_request_internal(
     // "extend seasons" request, and no window where the old row is gone but
     // the new one doesn't exist yet.
     let insert_result = sqlx::query_scalar::<_,i64>(r#"
-        INSERT INTO media_requests(media_type,tmdb_id,media_id,quality_profile_id,client_request_id,client_name,monitored,monitor_mode,requested_seasons,monitor_future_seasons,requested_by)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?)
+        INSERT INTO media_requests(media_type,tmdb_id,media_id,quality_profile_id,client_request_id,client_name,monitored,monitor_mode,requested_seasons,monitor_future_seasons,requested_by,media_created)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(client_name,client_request_id) DO UPDATE SET
           media_type=excluded.media_type,tmdb_id=excluded.tmdb_id,media_id=excluded.media_id,
           quality_profile_id=excluded.quality_profile_id,monitored=excluded.monitored,
           monitor_mode=excluded.monitor_mode,requested_seasons=excluded.requested_seasons,
           monitor_future_seasons=excluded.monitor_future_seasons,requested_by=excluded.requested_by,
+          media_created=CASE WHEN media_requests.media_id IS excluded.media_id THEN max(media_requests.media_created,excluded.media_created) ELSE excluded.media_created END,
           updated_at=CURRENT_TIMESTAMP
         RETURNING id
     "#).bind(&payload.media_type).bind(payload.tmdb_id).bind(media_id).bind(payload.quality_profile_id)
-        .bind(client_request_id).bind(client_name).bind(monitored).bind(monitor_mode).bind(requested_seasons_json).bind(monitor_future_seasons).bind(&payload.requested_by)
+        .bind(client_request_id).bind(client_name).bind(monitored).bind(monitor_mode).bind(requested_seasons_json).bind(monitor_future_seasons).bind(&payload.requested_by).bind(media_created)
         .fetch_one(&state.db).await;
     let id = match insert_result {
         Ok(id) => id,
@@ -317,6 +318,86 @@ pub async fn get_request(
 ) -> Result<Json<MediaRequestView>, (StatusCode, String)> {
     authorize(&state, &headers).await?;
     Ok(Json(load_view(&state, id).await?))
+}
+
+/// `DELETE /api/v1/requests/{id}`: a client (Atlariz) cancels a request it made.
+///
+/// Only what the request itself added is undone, and only when no other request needs the same title:
+/// - downloads still in progress for it are removed from qBittorrent together with their partial data;
+/// - the movie/series stops being searched; if nothing of it was imported yet it is removed from Oberiz,
+///   otherwise it stays (with its files) but unmonitored.
+///
+/// Never touched: files already imported into the library, finished or seeding downloads, a title that
+/// already existed in Oberiz before the request (`media_created=0`) and titles other requests still use.
+/// If qBittorrent cannot remove a download, nothing is changed and the error is returned (the client retries).
+pub async fn delete_request(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    authorize(&state, &headers).await?;
+    Ok(Json(cancel_request_internal(&state, id).await?))
+}
+
+pub(crate) async fn cancel_request_internal(state: &AppState, id: i64) -> Result<serde_json::Value, (StatusCode, String)> {
+    let row = sqlx::query_as::<_, (String, Option<i64>, bool)>("SELECT media_type,media_id,media_created FROM media_requests WHERE id=?")
+        .bind(id).fetch_optional(&state.db).await.map_err(internal)?
+        .ok_or_else(|| (StatusCode::NOT_FOUND, "Petición no encontrada".into()))?;
+    let (media_type, media_id, media_created) = row;
+    let others = match media_id {
+        Some(media_id) => sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM media_requests WHERE media_type=? AND media_id=? AND id<>?")
+            .bind(&media_type).bind(media_id).bind(id).fetch_one(&state.db).await.map_err(internal)?,
+        None => 0,
+    };
+    let table = if media_type == "movie" { "movies" } else { "series" };
+    let title = match media_id {
+        Some(media_id) => sqlx::query_scalar::<_, String>(&format!("SELECT {} FROM {table} WHERE id=?", if media_type == "movie" { "title" } else { "name" }))
+            .bind(media_id).fetch_optional(&state.db).await.map_err(internal)?,
+        None => None,
+    };
+    let mut media = "kept";
+    let mut cancelled = 0usize;
+    if let Some(media_id) = media_id.filter(|_| media_created && others == 0) {
+        // 1. Downloads still in progress (never finished, never imported): qBittorrent first; on any failure
+        //    nothing else changes so the cancellation can be retried as a whole.
+        let jobs = sqlx::query_as::<_, (i64, Option<String>)>("SELECT id,qb_hash FROM download_jobs WHERE media_type=? AND media_id=? AND status IN ('queued','downloading')")
+            .bind(&media_type).bind(media_id).fetch_all(&state.db).await.map_err(internal)?;
+        for (job, hash) in &jobs {
+            if let Some(hash) = hash.as_deref().filter(|h| !h.trim().is_empty()) {
+                state.download_client.delete_torrent(state, hash, true).await?;
+            }
+            sqlx::query("UPDATE download_jobs SET status='cancelled',last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+                .bind(job).execute(&state.db).await.map_err(internal)?;
+            cancelled += 1;
+        }
+        if cancelled > 0 { crate::qbittorrent::invalidate_torrent_cache(state).await; }
+        // 2. The title: kept with its files but unmonitored, or removed when nothing of it was imported.
+        let imported = if media_type == "movie" {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM media_files WHERE media_type='movie' AND media_id=? AND file_exists=1")
+                .bind(media_id).fetch_one(&state.db).await.map_err(internal)?
+        } else {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM series_episodes WHERE series_id=? AND has_file=1")
+                .bind(media_id).fetch_one(&state.db).await.map_err(internal)?
+        } > 0;
+        if imported {
+            sqlx::query(&format!("UPDATE {table} SET monitored=0,updated_at=CURRENT_TIMESTAMP WHERE id=?"))
+                .bind(media_id).execute(&state.db).await.map_err(internal)?;
+            media = "unmonitored";
+        } else {
+            sqlx::query(&format!("DELETE FROM {table} WHERE id=?")).bind(media_id).execute(&state.db).await.map_err(internal)?;
+            sqlx::query("DELETE FROM automation_state WHERE media_type=? AND media_id=?").bind(&media_type).bind(media_id).execute(&state.db).await.map_err(internal)?;
+            crate::rejections::forget_media(&state.db, &media_type, media_id).await;
+            media = "removed";
+        }
+    }
+    sqlx::query("DELETE FROM media_requests WHERE id=?").bind(id).execute(&state.db).await.map_err(internal)?;
+    let detail = match media {
+        "removed" => format!("Petición anulada por el cliente; título quitado de Oberiz ({cancelled} descarga(s) en curso eliminada(s))."),
+        "unmonitored" => format!("Petición anulada por el cliente; título conservado con sus archivos y sin vigilar ({cancelled} descarga(s) en curso eliminada(s))."),
+        _ => "Petición anulada por el cliente; el título ya existía o lo usa otra petición y no se ha tocado.".to_owned(),
+    };
+    crate::history::record(&state.db, "request.cancelled", title.as_deref().unwrap_or("Petición"), Some(&detail), "info").await;
+    Ok(serde_json::json!({"id": id, "deleted": true, "media": media, "cancelled_downloads": cancelled}))
 }
 
 async fn load_view(state: &AppState, id: i64) -> Result<MediaRequestView, (StatusCode, String)> {
@@ -459,7 +540,7 @@ async fn ensure_movie(
     tmdb_id: i64,
     profile_id: Option<i64>,
     monitored: bool,
-) -> Result<i64, (StatusCode, String)> {
+) -> Result<(i64, bool), (StatusCode, String)> {
     // Checked before either branch, not only before creating a new movie:
     // that used to let a series profile be silently applied to an existing
     // movie through this same endpoint, since the update path returned
@@ -481,7 +562,7 @@ async fn ensure_movie(
     {
         sqlx::query("UPDATE movies SET monitored=?,quality_profile_id=COALESCE(?,quality_profile_id),updated_at=CURRENT_TIMESTAMP WHERE id=?")
             .bind(monitored).bind(profile_id).bind(id).execute(&state.db).await.map_err(internal)?;
-        return Ok(id);
+        return Ok((id, false));
     }
     let credential = settings::get_value(&state.db, "tmdb.api_key")
         .await
@@ -531,6 +612,7 @@ async fn ensure_movie(
         .bind(item.poster_path.map(|p|format!("https://image.tmdb.org/t/p/w500{p}")))
         .bind(item.backdrop_path.map(|p|format!("https://image.tmdb.org/t/p/w1280{p}")))
         .bind(monitored).bind(profile_id).fetch_one(&state.db).await.map_err(internal)
+        .map(|id| (id, true))
 }
 
 async fn ensure_series(
@@ -541,7 +623,7 @@ async fn ensure_series(
     monitor_mode: &str,
     requested_seasons: Option<&[i32]>,
     monitor_future_seasons: bool,
-) -> Result<i64, (StatusCode, String)> {
+) -> Result<(i64, bool), (StatusCode, String)> {
     // Checked before either branch, not only before creating a new series:
     // see the identical comment in ensure_movie above.
     if let Some(id) = profile_id {
@@ -565,7 +647,7 @@ async fn ensure_series(
         if let Some(seasons) = requested_seasons {
             apply_requested_seasons(state, id, seasons, monitor_future_seasons).await?;
         }
-        return Ok(id);
+        return Ok((id, false));
     }
     let credential = settings::get_value(&state.db, "tmdb.api_key")
         .await
@@ -619,7 +701,7 @@ async fn ensure_series(
     if let Some(seasons) = requested_seasons {
         apply_requested_seasons(state, id, seasons, monitor_future_seasons).await?;
     }
-    Ok(id)
+    Ok((id, true))
 }
 
 async fn automation_has_started(
@@ -760,5 +842,173 @@ mod requested_season_tests {
         let monitored: Vec<(i32, i64)> = sqlx::query_as("SELECT season_number,SUM(monitored) FROM series_episodes WHERE series_id=1 GROUP BY season_number ORDER BY season_number")
             .fetch_all(&state.db).await.unwrap();
         assert_eq!(monitored, vec![(1, 0), (2, 6), (3, 0)]);
+    }
+}
+
+#[cfg(test)]
+mod cancel_tests {
+    use super::*;
+    use crate::qbittorrent::QBittorrentTorrent;
+    use async_trait::async_trait;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use tokio::sync::Mutex;
+
+    #[derive(Default)]
+    struct Fake {
+        deleted: Mutex<Vec<(String, bool)>>,
+        fail: AtomicBool,
+    }
+
+    #[async_trait]
+    impl crate::download_client::DownloadClient for Fake {
+        async fn list_torrents(&self, _: &AppState) -> Result<Vec<QBittorrentTorrent>, (StatusCode, String)> { Ok(vec![]) }
+        async fn add_magnet(&self, _: &AppState, _: &str, _: &str, _: &str, _: &str, _: Option<i64>) -> Result<String, (StatusCode, String)> { panic!("no adds") }
+        async fn add_torrent_file(&self, _: &AppState, _: Vec<u8>, _: &str, _: &str, _: &str, _: Option<i64>, _: Option<&str>, _: bool) -> Result<String, (StatusCode, String)> { panic!("no adds") }
+        async fn export_torrent_file(&self, _: &AppState, _: &str) -> Result<Vec<u8>, (StatusCode, String)> { panic!("no export") }
+        async fn delete_torrent(&self, _: &AppState, hash: &str, delete_files: bool) -> Result<(), (StatusCode, String)> {
+            if self.fail.load(Ordering::SeqCst) { return Err((StatusCode::BAD_GATEWAY, "qBittorrent unavailable".into())); }
+            self.deleted.lock().await.push((hash.to_owned(), delete_files));
+            Ok(())
+        }
+    }
+
+    async fn fixture() -> (AppState, Arc<Fake>) {
+        let db = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./migrations").run(&db).await.unwrap();
+        let fake = Arc::new(Fake::default());
+        let state = AppState {
+            db,
+            http: reqwest::Client::new(),
+            automation_runtime: crate::automation::AutomationRuntime::default(),
+            download_client: fake.clone(),
+            torrent_list_cache: Arc::new(Mutex::new(None)),
+            grab_lock: Arc::new(Mutex::new(())),
+        };
+        (state, fake)
+    }
+
+    async fn exec(state: &AppState, sql: &str) { sqlx::query(sql).execute(&state.db).await.unwrap(); }
+    async fn count(state: &AppState, sql: &str) -> i64 { sqlx::query_scalar::<_, i64>(sql).fetch_one(&state.db).await.unwrap() }
+    async fn text(state: &AppState, sql: &str) -> String { sqlx::query_scalar::<_, String>(sql).fetch_one(&state.db).await.unwrap() }
+
+    async fn movie_request(state: &AppState, request: i64, movie: i64, created: bool) {
+        exec(state, &format!("INSERT OR IGNORE INTO movies(id,tmdb_id,title) VALUES({movie},{},'Peli {movie}')", 1000 + movie)).await;
+        exec(state, &format!("INSERT INTO media_requests(id,media_type,tmdb_id,media_id,media_created) VALUES({request},'movie',{},{movie},{})", 1000 + movie, i64::from(created))).await;
+    }
+
+    async fn job(state: &AppState, id: i64, kind: &str, media: i64, status: &str, hash: Option<&str>) {
+        sqlx::query("INSERT INTO download_jobs(id,media_type,media_id,release_title,indexer_id,status,qb_hash) VALUES(?,?,?,'Release','idx',?,?)")
+            .bind(id).bind(kind).bind(media).bind(status).bind(hash).execute(&state.db).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_request_that_created_the_movie_removes_it_and_only_its_unfinished_downloads() {
+        let (state, fake) = fixture().await;
+        movie_request(&state, 1, 10, true).await;
+        job(&state, 1, "movie", 10, "downloading", Some("aaa")).await;
+        job(&state, 2, "movie", 10, "queued", None).await;
+        job(&state, 3, "movie", 10, "seeding", Some("ccc")).await;
+        let result = cancel_request_internal(&state, 1).await.unwrap();
+        assert_eq!(result["media"], "removed");
+        assert_eq!(result["cancelled_downloads"], 2);
+        assert_eq!(*fake.deleted.lock().await, vec![("aaa".to_owned(), true)], "only the unfinished torrent, with its partial data");
+        assert_eq!(count(&state, "SELECT COUNT(*) FROM movies WHERE id=10").await, 0);
+        assert_eq!(count(&state, "SELECT COUNT(*) FROM media_requests").await, 0);
+        assert_eq!(text(&state, "SELECT group_concat(status) FROM (SELECT status FROM download_jobs ORDER BY id)").await, "cancelled,cancelled,seeding");
+        assert_eq!(cancel_request_internal(&state, 1).await.unwrap_err().0, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn an_imported_movie_keeps_its_files_and_is_only_unmonitored() {
+        let (state, fake) = fixture().await;
+        movie_request(&state, 1, 10, true).await;
+        exec(&state, "INSERT INTO media_files(media_type,media_id,path,file_exists) VALUES('movie',10,'/library/Peli 10 (2020)/peli.mkv',1)").await;
+        let result = cancel_request_internal(&state, 1).await.unwrap();
+        assert_eq!(result["media"], "unmonitored");
+        assert_eq!(count(&state, "SELECT monitored FROM movies WHERE id=10").await, 0);
+        assert_eq!(count(&state, "SELECT COUNT(*) FROM media_files WHERE media_id=10 AND file_exists=1").await, 1);
+        assert!(fake.deleted.lock().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_title_that_already_existed_or_another_request_uses_is_never_touched() {
+        let (state, fake) = fixture().await;
+        // Already followed in Oberiz before the request.
+        movie_request(&state, 1, 10, false).await;
+        job(&state, 1, "movie", 10, "downloading", Some("aaa")).await;
+        assert_eq!(cancel_request_internal(&state, 1).await.unwrap()["media"], "kept");
+        assert_eq!(count(&state, "SELECT monitored FROM movies WHERE id=10").await, 1);
+        assert_eq!(text(&state, "SELECT status FROM download_jobs WHERE id=1").await, "downloading");
+        // Two requests for one title: the first cancellation keeps everything, the last one cleans up.
+        movie_request(&state, 2, 20, true).await;
+        movie_request(&state, 3, 20, true).await;
+        job(&state, 2, "movie", 20, "downloading", Some("bbb")).await;
+        assert_eq!(cancel_request_internal(&state, 2).await.unwrap()["media"], "kept");
+        assert_eq!(count(&state, "SELECT COUNT(*) FROM movies WHERE id=20").await, 1);
+        assert_eq!(cancel_request_internal(&state, 3).await.unwrap()["media"], "removed");
+        assert_eq!(*fake.deleted.lock().await, vec![("bbb".to_owned(), true)]);
+    }
+
+    #[tokio::test]
+    async fn when_qbittorrent_fails_nothing_changes_and_it_can_be_retried() {
+        let (state, fake) = fixture().await;
+        movie_request(&state, 1, 10, true).await;
+        job(&state, 1, "movie", 10, "downloading", Some("aaa")).await;
+        fake.fail.store(true, Ordering::SeqCst);
+        assert_eq!(cancel_request_internal(&state, 1).await.unwrap_err().0, StatusCode::BAD_GATEWAY);
+        assert_eq!(count(&state, "SELECT COUNT(*) FROM media_requests WHERE id=1").await, 1);
+        assert_eq!(count(&state, "SELECT COUNT(*) FROM movies WHERE id=10").await, 1);
+        assert_eq!(text(&state, "SELECT status FROM download_jobs WHERE id=1").await, "downloading");
+        fake.fail.store(false, Ordering::SeqCst);
+        assert_eq!(cancel_request_internal(&state, 1).await.unwrap()["media"], "removed");
+    }
+
+    #[tokio::test]
+    async fn series_are_removed_without_files_and_unmonitored_with_imported_episodes() {
+        let (state, _) = fixture().await;
+        for (series, request, with_file) in [(1, 1, false), (2, 2, true)] {
+            exec(&state, &format!("INSERT INTO series(id,tmdb_id,name,original_name,monitor_mode) VALUES({series},{},'Serie {series}','Serie','all')", 500 + series)).await;
+            exec(&state, &format!("INSERT INTO series_seasons(id,series_id,season_number,name,episode_count) VALUES({series},{series},1,'T1',1)")).await;
+            exec(&state, &format!("INSERT INTO series_episodes(series_id,season_id,season_number,episode_number,name,has_file) VALUES({series},{series},1,1,'E1',{})", i64::from(with_file))).await;
+            exec(&state, &format!("INSERT INTO media_requests(id,media_type,tmdb_id,media_id,media_created) VALUES({request},'series',{},{series},1)", 500 + series)).await;
+        }
+        assert_eq!(cancel_request_internal(&state, 1).await.unwrap()["media"], "removed");
+        assert_eq!(count(&state, "SELECT COUNT(*) FROM series WHERE id=1").await, 0);
+        assert_eq!(cancel_request_internal(&state, 2).await.unwrap()["media"], "unmonitored");
+        assert_eq!(count(&state, "SELECT monitored FROM series WHERE id=2").await, 0);
+        assert_eq!(count(&state, "SELECT COUNT(*) FROM series_episodes WHERE series_id=2 AND has_file=1").await, 1);
+    }
+
+    #[tokio::test]
+    async fn the_route_requires_the_api_key() {
+        let (state, _) = fixture().await;
+        movie_request(&state, 1, 10, true).await;
+        crate::settings::set_value(&state.db, "api.enabled", "true").await.unwrap();
+        crate::settings::set_value(&state.db, "api.key_hash", &crate::settings::hash_api_key("test-only-key")).await.unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/api/v1/requests/1", listener.local_addr().unwrap());
+        let served = state.clone();
+        let task = tokio::spawn(async move { axum::serve(listener, crate::routes::public::router(served.clone()).with_state(served)).await.unwrap() });
+        let client = reqwest::Client::new();
+        assert_eq!(client.delete(&url).send().await.unwrap().status(), reqwest::StatusCode::UNAUTHORIZED);
+        assert_eq!(client.delete(&url).header("x-api-key", "wrong").send().await.unwrap().status(), reqwest::StatusCode::UNAUTHORIZED);
+        let ok = client.delete(&url).header("x-api-key", "test-only-key").send().await.unwrap();
+        assert_eq!(ok.status(), reqwest::StatusCode::OK);
+        assert_eq!(ok.json::<serde_json::Value>().await.unwrap()["media"], "removed");
+        assert_eq!(client.delete(&url).header("x-api-key", "test-only-key").send().await.unwrap().status(), reqwest::StatusCode::NOT_FOUND);
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn requests_made_before_the_column_are_marked_created_only_when_written_together() {
+        let (state, _) = fixture().await;
+        exec(&state, "INSERT INTO movies(id,tmdb_id,title,created_at) VALUES(1,1,'Nueva','2026-12-01 10:00:00'),(2,2,'Antigua','2026-01-01 10:00:00')").await;
+        exec(&state, "INSERT INTO media_requests(id,media_type,tmdb_id,media_id,created_at) VALUES(1,'movie',1,1,'2026-12-01 10:00:03'),(2,'movie',2,2,'2026-12-01 10:00:03')").await;
+        let backfill = include_str!("../migrations/0026_request_media_created.sql");
+        let update = &backfill[backfill.find("UPDATE media_requests").unwrap()..];
+        exec(&state, update).await;
+        assert_eq!(count(&state, "SELECT media_created FROM media_requests WHERE id=1").await, 1);
+        assert_eq!(count(&state, "SELECT media_created FROM media_requests WHERE id=2").await, 0);
     }
 }

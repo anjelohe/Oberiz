@@ -319,6 +319,7 @@ Current password is too long|Le mot de passe actuel est trop long|Das aktuelle P
 Current password is incorrect|Le mot de passe actuel est incorrect|Das aktuelle Passwort ist falsch|La password attuale è errata|A palavra-passe atual é incorreta
 Password must be between 8 and 128 characters|Le mot de passe doit comporter de 8 à 128 caractères|Das Passwort muss 8 bis 128 Zeichen lang sein|La password deve avere da 8 a 128 caratteri|A palavra-passe deve ter entre 8 e 128 caracteres
 Cleaned|Nettoyé|Bereinigt|Pulito|Limpo
+Cancelled|Annulé|Abgebrochen|Annullato|Cancelado
 Imported|Importé|Importiert|Importato|Importado
 Importing|Importation|Wird importiert|Importazione|A importar
 Missing|Manquant|Fehlend|Mancante|Em falta
