@@ -156,7 +156,7 @@ Oberiz publication only. New tag v1.0.5; existing v1.0.4 is not moved again.
 Prepublication dependency check discovered RUSTSEC-2026-0367/0368/0369 for zip
 0.6.6. Oberiz does not use the affected automatic extract/permission APIs, but
 the dependency was upgraded to 9.0.4 and tests adapted to its filename API.
-New dependency MSRVs remain compatible with the pinned Rust 1.90 Docker builder.
+New dependency MSRVs require Rust 1.94 (sqlx 0.9), so the Docker builder is pinned to Rust 1.98.
 OSV rechecked 250 active versions with no advisories; npm reports zero vulnerabilities.
 
 Final v1.0.5 local verification after the ZIP upgrade: 129 unit tests passed,
