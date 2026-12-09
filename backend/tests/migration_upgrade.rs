@@ -30,7 +30,10 @@ async fn storage_transition_preserves_history_and_never_inherits_rename_consent(
         .unwrap();
     let migrator = Migrator::new(PathBuf::from("migrations")).await.unwrap();
     for migration in migrator.iter().filter(|m| m.version < 22) {
-        sqlx::raw_sql(&migration.sql).execute(&pool).await.unwrap();
+        sqlx::raw_sql(migration.sql.clone())
+            .execute(&pool)
+            .await
+            .unwrap();
     }
     for (key, value) in [
         ("import.method", "external"),
@@ -40,10 +43,17 @@ async fn storage_transition_preserves_history_and_never_inherits_rename_consent(
         sqlx::query("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key).bind(value).execute(&pool).await.unwrap();
     }
     sqlx::query("INSERT INTO download_jobs(media_type,media_id,release_title,indexer_id,status,file_mappings_json) VALUES('movie',1,'Historical torrent','fixture','cleaned','[{\"original_rel\":\"original.mkv\",\"library_rel\":\"named.mkv\"}]')").execute(&pool).await.unwrap();
-    sqlx::raw_sql(&migrator.iter().find(|m| m.version == 22).unwrap().sql)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::raw_sql(
+        migrator
+            .iter()
+            .find(|m| m.version == 22)
+            .unwrap()
+            .sql
+            .clone(),
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     let value = |key: &'static str| {
         sqlx::query_scalar::<_, String>("SELECT value FROM settings WHERE key=?")
             .bind(key)

@@ -464,10 +464,11 @@ async fn jobs_are_durable_idempotent_read_only_and_preserve_previous_report() {
         "download_jobs",
         "media_requests",
     ] {
-        let count: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM {table}"))
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
+        let count: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+                .fetch_one(&state.db)
+                .await
+                .unwrap();
         assert_eq!(count, 0, "mutated {table}");
     }
     let mut newer = report(&f, "job_failed");

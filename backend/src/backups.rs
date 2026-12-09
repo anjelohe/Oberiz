@@ -168,16 +168,16 @@ async fn store_custom_definitions(
     let mut db = sqlx::SqliteConnection::connect(&url)
         .await
         .map_err(internal)?;
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "CREATE TABLE {CUSTOM_TABLE}(name TEXT PRIMARY KEY, content BLOB NOT NULL)"
-    ))
+    )))
     .execute(&mut db)
     .await
     .map_err(internal)?;
     for (name, bytes) in files {
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO {CUSTOM_TABLE}(name,content) VALUES(?,?)"
-        ))
+        )))
         .bind(name)
         .bind(bytes)
         .execute(&mut db)
@@ -462,9 +462,9 @@ const SECURITY_FILTER: &str = "key LIKE 'auth.%' OR key LIKE 'api.%' OR key LIKE
 pub(crate) async fn security_snapshot(
     connection: &mut sqlx::SqliteConnection,
 ) -> Result<Vec<(String, String)>, (StatusCode, String)> {
-    sqlx::query_as(&format!(
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT key,value FROM settings WHERE {SECURITY_FILTER}"
-    ))
+    )))
     .fetch_all(connection)
     .await
     .map_err(internal)
@@ -473,10 +473,12 @@ pub(crate) async fn preserve_security(
     connection: &mut sqlx::SqliteConnection,
     values: Vec<(String, String)>,
 ) -> Result<(), (StatusCode, String)> {
-    sqlx::query(&format!("DELETE FROM settings WHERE {SECURITY_FILTER}"))
-        .execute(&mut *connection)
-        .await
-        .map_err(internal)?;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DELETE FROM settings WHERE {SECURITY_FILTER}"
+    )))
+    .execute(&mut *connection)
+    .await
+    .map_err(internal)?;
     for (key, value) in values {
         sqlx::query("INSERT INTO settings(key,value) VALUES(?,?)")
             .bind(key)
@@ -532,7 +534,7 @@ pub async fn restore_backup(
         let restore_indexers = current_indexers == 0;
         for table in &current_tables {
             if table == "indexer_configs" && !restore_indexers { continue; }
-            sqlx::query(&format!("DELETE FROM {}", quoted(table))).execute(&mut *connection).await.map_err(internal)?;
+            sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {}", quoted(table)))).execute(&mut *connection).await.map_err(internal)?;
         }
         for table in &current_tables {
             if table == "auth_sessions" || (table == "indexer_configs" && !restore_indexers) {
@@ -547,7 +549,7 @@ pub async fn restore_backup(
                 // fresh afterward instead of a stale token staying valid.
                 continue;
             }
-            sqlx::query(&format!("INSERT INTO {} SELECT * FROM restore.{}", quoted(table), quoted(table))).execute(&mut *connection).await.map_err(internal)?;
+            sqlx::query(sqlx::AssertSqlSafe(format!("INSERT INTO {} SELECT * FROM restore.{}", quoted(table), quoted(table)))).execute(&mut *connection).await.map_err(internal)?;
         }
         // Backups restore application data, never silently roll security back.
         // Keep entire connection settings together to avoid sending a current

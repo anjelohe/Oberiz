@@ -743,7 +743,7 @@ async fn scan_media_managed(
     }
     if results.iter().all(|r| r.error.is_none()) {
         let table = if kind == "movie" { "movies" } else { "series" };
-        sqlx::query(&format!("INSERT INTO library_discovery_checks(media_type,media_id,checked_at) SELECT ?,id,CURRENT_TIMESTAMP FROM {table} WHERE 1 ON CONFLICT(media_type,media_id) DO UPDATE SET checked_at=CURRENT_TIMESTAMP"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("INSERT INTO library_discovery_checks(media_type,media_id,checked_at) SELECT ?,id,CURRENT_TIMESTAMP FROM {table} WHERE 1 ON CONFLICT(media_type,media_id) DO UPDATE SET checked_at=CURRENT_TIMESTAMP")))
             .bind(kind).execute(&state.db).await.map_err(internal)?;
     }
     Ok(results)

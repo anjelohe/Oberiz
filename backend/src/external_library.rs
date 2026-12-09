@@ -1885,10 +1885,12 @@ mod tests {
             "media_files",
         ] {
             counts.push(
-                sqlx::query_scalar::<_, i64>(&format!("SELECT count(*) FROM {table}"))
-                    .fetch_one(&state.db)
-                    .await
-                    .unwrap(),
+                sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+                    "SELECT count(*) FROM {table}"
+                )))
+                .fetch_one(&state.db)
+                .await
+                .unwrap(),
             );
         }
         let mut report = empty_report();
@@ -1919,10 +1921,11 @@ mod tests {
         .into_iter()
         .enumerate()
         {
-            let count: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM {table}"))
-                .fetch_one(&state.db)
-                .await
-                .unwrap();
+            let count: i64 =
+                sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+                    .fetch_one(&state.db)
+                    .await
+                    .unwrap();
             assert_eq!(count, counts[index], "Unexpected mutation of {table}");
         }
         // Omission, offline disks and suddenly empty roots must preserve presence.
