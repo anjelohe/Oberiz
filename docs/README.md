@@ -1,5 +1,9 @@
 # Oberiz documentation
 
+- [Version 1.0.14](releases/v1.0.14.md): built-in six-language help and completed light-theme surfaces.
+
+- [User guide](User_Guide.md): setup, every user-facing area, settings, defaults, examples and troubleshooting. The same content is bundled in the local Help page in six languages.
+
 - [Version 1.0.5](releases/v1.0.5.md): cached metadata, configurable intervals and incremental inventory support.
 
 - [Incremental inventory and metadata cache](Oberiz_Incremental_Inventory.md): local October 17 implementation, configurable intervals, wire protocol and limitations.

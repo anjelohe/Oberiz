@@ -1,0 +1,123 @@
+/* Light-only completion layer. Brand marks, posters and semantic status colors
+   are deliberately not recolored. Never apply these surfaces to other themes. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  background: #f7f7f7;
+  --bg: #f7f7f7;
+  --ink: #fafafa;
+  --panel: #fff;
+  --panel-2: #f5f5f5;
+  --surface: #fff;
+  --surface-raised: #fff;
+  --surface-soft: #f5f5f5;
+  --line: #d7ddda;
+  --line-strong: #b7c3bd;
+  --text: #20332b;
+  --text-strong: #20332b;
+  --text-soft: #52635b;
+  --muted: #52635b;
+}
+
+:root[data-theme="light"] body { background: #f7f7f7; color: var(--text); }
+:root[data-theme="light"] .app-shell .sidebar { background: #fafafa; }
+:root[data-theme="light"] .topbar { background: rgba(255,255,255,.96); }
+:root[data-theme="light"] :is(.card,.dashboard-ref-card,.dashboard-ref-stat,.lib-stat,.lib-side-card) {
+  background: #fff;
+}
+
+/* Current ix-* names replace the older indexer-modal/indexer-card selectors. */
+:root[data-theme="light"] :is(.ix-modal,.ix-catalogue-modal,.ix-catalogue-card,.ix-overview-card,.ix-info-card,.ix-installed-panel) {
+  background: #fff;
+  color: var(--text);
+  border-color: var(--line);
+}
+:root[data-theme="light"] :is(.ix-modal,.ix-catalogue-modal,.profile-modal,.rs-modal) {
+  box-shadow: 0 20px 60px rgba(20,35,28,.16);
+}
+:root[data-theme="light"] :is(.ix-search,.ix-catalogue-search,.ix-fields input,.ix-fields select) {
+  background: #fff;
+  color: var(--text);
+  border-color: var(--line-strong);
+  color-scheme: light;
+}
+:root[data-theme="light"] :is(.ix-search input,.ix-catalogue-search input) { color: var(--text); }
+:root[data-theme="light"] :is(.ix-overview-card span,.ix-fields label,.ix-routing-help b) { color: var(--text); }
+:root[data-theme="light"] :is(.ix-overview-card small,.ix-name-button small,.ix-table-head,.ix-modal-head span,.ix-modal-head button,.ix-enable small,.ix-routing-help,.ix-catalogue-copy p,.ix-icon-button) { color: var(--muted); }
+:root[data-theme="light"] :is(.ix-catalogue-card:hover,.ix-categories em) { background: #f1f5f2; color: var(--text); border-color: var(--line); }
+:root[data-theme="light"] :is(.ix-source-row b,.ix-modal-head p,.ix-catalogue-card>b,.ix-catalogue-copy small,.ix-runtime.online,.ix-test-result) { color: #087b50; }
+:root[data-theme="light"] .ix-runtime.offline { color: #b32632; }
+:root[data-theme="light"] .ix-installed-row .ix-runtime.unknown { color: #805c0a; }
+:root[data-theme="light"] .ix-switch { background: #d8dfdb; border-color: #9caaa2; }
+:root[data-theme="light"] .ix-switch.on { background: #087b50; border-color: #087b50; }
+:root[data-theme="light"] .ix-switch i { background: #fff; }
+:root[data-theme="light"] .ix-type { background: #eaf3f7; color: #075a78; }
+:root[data-theme="light"] .ix-type.private { background: #f1eafa; color: #6a3690; }
+
+/* Profile editing contains nested dark surfaces independent of its modal. */
+:root[data-theme="light"] :is(.profile-tabs button,.profile-meta>div,.quality-group,.language-rule,.profile-form-grid input,.profile-form-grid select,.full-label input,.quality-rule input[type=number],.language-rule input[type=number]) {
+  background: #fff;
+  color: var(--text);
+  border-color: var(--line);
+  color-scheme: light;
+}
+:root[data-theme="light"] :is(.profile-meta>div,.quality-group,.profile-chips b) { background: #f4f6f4; }
+:root[data-theme="light"] .profile-tabs button.active { background: #e7f3eb; color: #086341; border-color: #087b50; }
+:root[data-theme="light"] :is(.profile-card-head span,.profile-modal-head span,.profile-routing-head span,.quality-group h3) { color: #087b50; }
+:root[data-theme="light"] :is(.profile-form-grid label,.full-label,.profile-toggles label,.profile-check,.profile-routing-note b) { color: var(--text); }
+:root[data-theme="light"] :is(.profile-toolbar span,.profile-meta span,.profile-note,.profile-modal-head button,.profile-routing-head small,.profile-routing label small,.profile-routing-note,.language-rule span) { color: var(--muted); }
+:root[data-theme="light"] .profile-chips b { color: #315a49; }
+:root[data-theme="light"] .profile-4k-badge { background: #eef2f8; color: #285482; border-color: #b1c4db; }
+:root[data-theme="light"] .profile-off { color: #805c0a !important; background: #fff5dc; }
+:root[data-theme="light"] .profile-modal-actions span { color: #805c0a; }
+:root[data-theme="light"] .profile-token-list button:hover { color: #075036; background: #e7f3eb; }
+
+/* Authentication, global search, library controls and auxiliary panels. */
+:root[data-theme="light"] :is(.login-card input,.global-search-results,.overseerr-guide,.overseerr-guide code,.backup-row,.lib-toolbar,.series-filterbar,.series-state-box,.data-table,.imports-table,.media-profile-select,.lib-view button,.poster-menu-button,.episode-search-button) {
+  background: #fff;
+  color: var(--text);
+  border-color: var(--line);
+}
+:root[data-theme="light"] :is(.login-card p,.login-card label,.global-search-results small,.global-search-results p,.overseerr-guide small,.settings-title span,.settings-actions,.info-list span) { color: var(--muted); }
+:root[data-theme="light"] :is(.global-search-results button,.overseerr-guide>b) { color: var(--text); }
+:root[data-theme="light"] .global-search-results button:hover { background: #edf5ef; }
+:root[data-theme="light"] :is(.series-row-meta,.series-row-main p,.season-card p,.episode-row small) { color: var(--muted); }
+:root[data-theme="light"] :is(.progress,.media-progress-mini,.series-progress,.season-progress) { background: #e3e8e4; }
+:root[data-theme="light"] :is(.poster-placeholder,.media-search-poster-placeholder,.add-media-poster-empty,.movie-poster,.media-library-poster) { background: #eef1ee; color: var(--muted); }
+:root[data-theme="light"] .danger-button { color: #b32632; border-color: #c7888e; }
+:root[data-theme="light"] .primary-button { background: #087b50; color: #fff; border-color: #087b50; box-shadow: none; }
+:root[data-theme="light"] .primary-button:hover:not(:disabled) { background: #076442; }
+
+/* Downloads and release search keep only semantic blue/green accents. */
+:root[data-theme="light"] :is(.dl-filters button,.dl-icon-button,.dl-select,.dl-empty,.dl-error,.dl-search-wrap input) { background: #fff; color: var(--text); border-color: var(--line); }
+:root[data-theme="light"] .dl-filters button.active { background: #e7f3eb; color: #086341; border-color: #087b50; }
+:root[data-theme="light"] .dl-table th { background: #f5f5f5; }
+:root[data-theme="light"] .dl-table td { border-color: var(--line); }
+:root[data-theme="light"] :is(.rs-head p,.rs-profile,.rs-score strong) { color: #087b50; }
+:root[data-theme="light"] :is(.rs-head>button,.rs-toolbar label,.rs-score span,.rs-score small,.rs-loading,.rs-reject) { color: var(--muted); }
+:root[data-theme="light"] .rs-reject { border-color: var(--line-strong); }
+:root[data-theme="light"] .rs-tags b { background: #eaf3f7; color: #075a78; }
+:root[data-theme="light"] .rs-row.rejected { opacity: 1; }
+:root[data-theme="light"] .rs-row.rejected .rs-title small { color: #a52c3b; }
+:root[data-theme="light"] .rs-row.rejected .primary-button { background: #ecefec; color: #52635b; border-color: var(--line); }
+:root[data-theme="light"] :is(.rs-errors,.rs-errors summary) { color: #a52c3b; border-color: var(--line); }
+
+/* Dark backdrops are intentional overlays, not content surfaces. */
+:root[data-theme="light"] :is(.dl-row-actions button,.dl-secondary,.dl-org-editor select,.dl-org-editor input,.dl-category-create input,.dl-tag-manager input,.dl-category-list input,.dl-rejected li,.add-media-close,.add-media-type button,.calendar-event,.series-row-poster,.season-poster,.episode-name>span) { background: #fff; color: var(--text); border-color: var(--line); }
+:root[data-theme="light"] :is(.dl-health-grid>div,.dl-organization,.dl-media-thumb,.dl-recent-thumb) { background: #f5f5f5; color: var(--text); border-color: var(--line); }
+:root[data-theme="light"] :is(.dl-category-list button:not(.danger),.dl-org-editor button,.dl-tag-list>span,.dl-tag-list button) { background: #edf5ef; color: #086341; border-color: var(--line); }
+:root[data-theme="light"] :is(.dl-media-info strong,.dl-tracker strong,.dl-progress-cell>strong,.dl-recent-list strong,.add-media-search input) { color: var(--text); }
+:root[data-theme="light"] :is(.dl-health-main>span,.dl-health-grid span,.dl-card-heading small,.dl-recent-list small,.dl-stats span,.add-media-result p,.add-media-head p,.season-card small) { color: var(--muted); }
+:root[data-theme="light"] :is(.dl-progress,.media-live-progress) { background: #e3e8e4; }
+:root[data-theme="light"] :is(.state-seeding,.badge-green,.system-services b.ok,.series-state-box b,.add-media-head span) { color: #087b50; }
+:root[data-theme="light"] :is(.state-downloading,.badge-blue) { background: #eaf3f7; color: #075a78; }
+:root[data-theme="light"] :is(.state-warning,.state-queued) { background: #fff5dc; color: #805c0a; }
+:root[data-theme="light"] .state-stopped { background: #ecefec; color: #52635b; }
+:root[data-theme="light"] .state-checking { background: #f1eafa; color: #6a3690; }
+:root[data-theme="light"] .state-error { background: #fff0f1; color: #a52c3b; }
+:root[data-theme="light"] .speed-down { color: #087b50 !important; }
+:root[data-theme="light"] .speed-up { color: #075a78 !important; }
+:root[data-theme="light"] .add-media-type button.active { background: #e7f3eb; color: #086341; border-color: #087b50; }
+:root[data-theme="light"] .add-media-result:hover { background: #f1f5f2; }
+:root[data-theme="light"] :is(.qb-test-ok,.qb-test-info) { background: #edf5ef; color: #086341; }
+:root[data-theme="light"] :is(.ix-modal-bg,.profile-modal-backdrop,.rs-backdrop,.add-media-overlay) { background: rgba(25,35,30,.28); }
+:root[data-theme="light"] :is(input,select,textarea):focus-visible { outline: 2px solid #087b50; outline-offset: 2px; }

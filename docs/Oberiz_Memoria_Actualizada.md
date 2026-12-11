@@ -1,5 +1,9 @@
 # Oberiz — Project memory
 
+## v1.0.14 publication authorized — December 11, 2026
+
+User authorized a new GitHub release containing the local six-language user guide and light-theme completion. Backend/frontend manifests and lockfiles are 1.0.14; release notes and generated English guide are updated. Publish main and the new v1.0.14 tag through the existing verified packaging workflow. Remote deployment remains user-managed.
+
 ## v1.0.7 publication authorized — October 19, 2026
 
 User explicitly requested version bump, documentation update and GitHub release.
@@ -340,3 +344,15 @@ The RSS → simulated download → import → rescan → upgrade cycle uses temp
 An optional real-code move probe between two SMB shares verified content and removed temporary files without changing existing content. It ran interactively and does not prove LocalSystem permissions. NAS authentication from the service requires credential configuration and operational verification. No real content downloads were part of automated tests.
 
 Build dependencies remain locked in Cargo.lock/package-lock.json. Dependabot configuration is retained with version-update PRs paused; protections and functional dependencies are not removed.
+
+## Local light-theme review — December 11, 2026
+
+Completed light-only overrides for indexer dialogs/catalogues, profile controls, login, search results, downloads and auxiliary surfaces. Neutral light backgrounds replace remaining dark surfaces; status colors and brand artwork remain meaningful. Dark and middle themes keep their existing styles. No version bump or publication is included.
+
+Verification: production frontend build and all six frontend test scripts passed. A standalone gallery using real component classes and synthetic data was visually checked in light, middle and dark themes without connecting to the backend. This is component-level verification, not a live check of every application screen. The documentation index contained topic guides; the local user guide described below now supplements them.
+
+## Local user guide — December 11, 2026
+
+Added header question-mark access to Help, with 34 searchable chapters in English, Spanish, French, German, Italian and Portuguese, following the interface language. Covers configuration, controls, defaults, monitoring, profiles, indexers, inventory, automation/RSS, reports, downloads, naming/recovery, sharing policies, integrations, backups and troubleshooting. Examples explicitly distinguish inventory refresh, metadata refresh and title acquisition.
+
+The guide is bundled locally and loaded on demand, makes no external requests, renders escaped text, supports keyboard navigation and printing all chapters. The English GitHub-ready User_Guide.md is generated from the same multilingual JSON source. CI/release checks reject stale generated documentation, missing languages or changed protocol/template tokens. No new dependencies, version bump, publication or live-library changes are included. Visual verification used an isolated component fixture, including six language switches, accent-insensitive search, no-results state, chapter navigation, three themes and a 390-pixel viewport.

@@ -1,7 +1,7 @@
 {
   "name": "oberiz-frontend",
   "private": true,
-  "version": "1.0.13",
+  "version": "1.0.14",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -12,6 +12,9 @@
     "test:storage": "node tests/storage-settings.cjs",
     "test:imports": "node tests/imports-external.cjs",
     "test:missing": "node tests/missing-reports.cjs",
+    "test:theme": "node tests/light-theme.cjs",
+    "docs:help": "node scripts/export-help.mjs",
+    "test:help": "node tests/help.cjs && node scripts/export-help.mjs --check",
     "preview": "vite preview"
   },
   "dependencies": {

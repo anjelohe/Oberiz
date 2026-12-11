@@ -65,5 +65,9 @@ jobs:
         run: npm run test:imports --prefix frontend
       - name: Missing reports regression tests
         run: npm run test:missing --prefix frontend
+      - name: Local help and theme regression tests
+        run: |
+          npm run test:help --prefix frontend
+          npm run test:theme --prefix frontend
       - name: Typecheck and build
         run: npm run build --prefix frontend

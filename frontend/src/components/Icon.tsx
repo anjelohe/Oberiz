@@ -4,6 +4,7 @@ type Props = {
 }
 
 const paths: Record<string, string> = {
+  help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.5 9a2.5 2.5 0 1 1 4.3 1.7c-1.1.7-1.8 1.1-1.8 2.8M12 17h.01',
   menu: 'M4 7h16M4 12h16M4 17h16',
   dashboard: 'M3 11.5 12 4l9 7.5v8a1.5 1.5 0 0 1-1.5 1.5h-5v-6h-5v6h-5A1.5 1.5 0 0 1 3 19.5z',
   movies: 'M4 4h16v16H4zM8 4v16M16 4v16M4 8h4M4 16h4M16 8h4M16 16h4',

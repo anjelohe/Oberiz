@@ -4,8 +4,9 @@ import { Icon, HeaderIcon, SidebarIcon } from './Icon'
 import { AddMediaModal } from './AddMediaModal'
 import { useTranslation, t, tf } from '../lib/i18n'
 import { Diagnostics, Movie, Series, getDiagnostics, getMovies, getSeries } from '../lib/api'
+import { helpCopy } from '../help/content'
 
-export type Page = 'dashboard'|'movies'|'series'|'profiles'|'downloads'|'imports'|'indexers'|'history'|'calendar'|'settings'
+export type Page = 'dashboard'|'movies'|'series'|'profiles'|'downloads'|'imports'|'indexers'|'history'|'calendar'|'settings'|'help'
 
 const items:Array<{id:Page;label:string;icon:string}>=[
   {id:'dashboard',label:'Dashboard',icon:'dashboard'},
@@ -111,6 +112,7 @@ export function Layout({
           <button className="top-icon-button" aria-label={t("Open calendar")} title={t('Calendar')} onClick={()=>navigate('calendar')}><HeaderIcon name="calendar"/></button>
           <button className="top-icon-button" aria-label={t("Open notifications")} title={t('Notifications & activity')} onClick={()=>navigate('history')}><HeaderIcon name="bell"/></button>
           <button className="top-icon-button" aria-label={t("Open settings")} title={t('Settings')} onClick={()=>navigate('settings')}><HeaderIcon name="settings" size={20}/></button>
+          <button className="top-icon-button" aria-label={helpCopy().title} title={helpCopy().title} aria-current={page==='help'?'page':undefined} onClick={()=>navigate('help')}><HeaderIcon name="help" size={20}/></button>
         </div>
       </header>
       <div className="content">{children}</div>

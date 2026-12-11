@@ -9,7 +9,7 @@ on:
       release_version:
         description: Release tag to publish
         required: true
-        default: v1.0.7
+        default: v1.0.14
         type: string
       windows_only:
         description: Build and publish only the Windows portable ZIP and installer
@@ -56,6 +56,8 @@ jobs:
           npm run test:storage --prefix frontend
           npm run test:imports --prefix frontend
           npm run test:missing --prefix frontend
+          npm run test:help --prefix frontend
+          npm run test:theme --prefix frontend
           npm run build --prefix frontend
       - name: Dependency security audit
         shell: pwsh

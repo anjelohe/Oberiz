@@ -1,5 +1,13 @@
 # Oberiz — Product plan
 
+## v1.0.14 — December 11, 2026
+
+Publication authorized for the built-in user guide and completed light theme. Update versioned documentation, verify the release checkout, publish main and v1.0.14, then monitor GitHub packaging. No remote installation is included.
+
+## Local help and light theme — December 11, 2026
+
+Completed a six-language offline user guide, header Help access, searchable option labels, chapter navigation and print support. The English repository guide is generated from the same source; automated coverage and documentation drift checks are included. Light-only component overrides complete the local theme review. Keep these changes local for user review; no release or remote deployment is part of this task.
+
 ## v1.0.7 publication — October 19, 2026
 
 Release authorized: configurable daily cycles and persistent randomized plans.

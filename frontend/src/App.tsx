@@ -1,7 +1,7 @@
 import './pages/Downloads.css'
 import './pages/Indexers.css'
 import './pages/Profiles.css'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Layout, Page } from './components/Layout'
 import { Dashboard } from './pages/Dashboard'
 import { Movies } from './pages/Movies'
@@ -13,6 +13,7 @@ import { Indexers } from './pages/Indexers'
 import { History } from './pages/History'
 import { Settings } from './pages/Settings'
 import { Calendar } from './pages/Calendar'
+const Help = lazy(()=>import('./pages/Help').then(module=>({default:module.Help})))
 import { Login } from './components/Login'
 import { Setup } from './components/Setup'
 import { AuthStatus, getAuthStatus, getSettings, saveSettings } from './lib/api'
@@ -29,6 +30,7 @@ const components: Record<Page, React.ReactNode> = {
   history: <History />,
   calendar: <Calendar />,
   settings: <Settings />,
+  help: <Help />,
 }
 
 function pageFromHash(): Page {
@@ -122,6 +124,6 @@ export default function App() {
   if (!authStatus.authenticated) return <Login onSuccess={()=>void refreshAuthStatus()} />
 
   return <Layout page={page} onPage={navigate} theme={theme} onTheme={changeTheme}>
-    {components[page]}
+    <Suspense fallback={<div className="empty-state card">{t('Loading…')}</div>}>{components[page]}</Suspense>
   </Layout>
 }
