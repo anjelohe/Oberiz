@@ -109,6 +109,15 @@ search:
 }
 
 #[tokio::test]
+async fn connection_probe_uses_search_without_headers_and_accepts_empty_results() {
+    let (definition, client, _, calls, server) = fixture(2, "").await;
+    // The fixture only serves /torrents; a request to the home page would fail.
+    probe_search(&definition, &client).await.unwrap();
+    assert_eq!(calls.lock().unwrap().as_slice(), ["Ubuntu"]);
+    server.abort();
+}
+
+#[tokio::test]
 async fn normalized_search_runs_even_when_original_has_results_and_merges_without_duplicates() {
     let (definition, client, context, calls, server) =
         fixture(0, "El cuervo: Salvación 2000").await;

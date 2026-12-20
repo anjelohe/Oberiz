@@ -50,17 +50,17 @@ The check is still running. Consult the saved report later.|La comprobación sig
 The check failed. The previous report is unchanged.|La comprobación ha fallado. Se conserva el informe anterior.
 Dashboard|Inicio
 Library inventory|Inventario de la biblioteca
-Pause new acquisitions if Cinetta inventory is missing or older than 24 hours|Pausar nuevas adquisiciones si no hay inventario de Cinetta o tiene más de 24 horas
+Pause new acquisitions if Atlariz inventory is missing or older than 24 hours|Pausar nuevas adquisiciones si no hay inventario de Atlariz o tiene más de 24 horas
 qBittorrent does not provide atomic no-overwrite renaming. Visible destinations are checked; do not run other organizers on these folders simultaneously.|qBittorrent no ofrece un renombrado atómico sin reemplazo. Se comprueban los destinos visibles; no ejecutes otros organizadores sobre estas carpetas al mismo tiempo.
 Choose one source. Download destinations are managed in qBittorrent categories.|Elige el origen del inventario. Los destinos de descarga se configuran en las categorías de qBittorrent.
 Receive the library through the public API. No NAS access required.|Recibe la biblioteca por la API pública. No requiere acceso al NAS.
 Local folders|Carpetas locales
 Read-only scanning. Oberiz never imports, copies or moves media files.|Escaneo de solo lectura. Oberiz nunca importa, copia ni mueve archivos multimedia.
-Enable Public API v1, generate a key and save Settings. In Cinetta, configure the Oberiz URL and key and enable inventory reporting.|Activa API pública v1, genera una clave y guarda los ajustes. En Cinetta, configura la dirección y la clave de Oberiz y activa el envío del inventario.
-Cinetta sends the inventory; selecting this mode does not initiate a sync.|Cinetta envía el inventario; seleccionar este modo no inicia una sincronización.
+Enable Public API v1, generate a key and save Settings. In Atlariz, configure the Oberiz URL and key and enable inventory reporting.|Activa API pública v1, genera una clave y guarda los ajustes. En Atlariz, configura la dirección y la clave de Oberiz y activa el envío del inventario.
+Atlariz sends the inventory; selecting this mode does not initiate a sync.|Atlariz envía el inventario; seleccionar este modo no inicia una sincronización.
 Last inventory received:|Último inventario recibido:
 Not received yet|Todavía no se ha recibido
-If Cinetta stops reporting, the last inventory is preserved. Local scanning is never enabled automatically.|Si Cinetta deja de informar, se conserva el último inventario. El escaneo local nunca se activa automáticamente.
+If Atlariz stops reporting, the last inventory is preserved. Local scanning is never enabled automatically.|Si Atlariz deja de informar, se conserva el último inventario. El escaneo local nunca se activa automáticamente.
 Optional renaming is configured separately and performed only through qBittorrent. Recovery metadata is included in Oberiz database backups.|El renombrado opcional se configura aparte y se ejecuta solo mediante qBittorrent. Las copias de la base de datos de Oberiz incluyen los metadatos de recuperación.
 No recent Cinetta inventory: automatic acquisition is held until a report is received (maximum age: 24 hours).|No hay inventario reciente de Cinetta: las nuevas adquisiciones quedan en espera hasta recibirlo (antigüedad máxima: 24 horas).
 qBittorrent naming & recovery|Renombrado mediante qBittorrent y recuperación

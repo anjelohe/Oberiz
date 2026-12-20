@@ -872,22 +872,15 @@ pub async fn test_indexer(state: &AppState, indexer_id: &str) -> Result<String, 
                 });
             }
         }
-        return Ok(format!("{} · login OK", def.name));
+        if map_get(&def.yaml, "search").is_none() {
+            return Ok(format!("{} · login OK", def.name));
+        }
     }
 
-    // API definitions commonly authenticate on their search endpoint through
-    // headers (for example `Authorization: Bearer ...`), rather than on the
-    // base URL. Testing the base URL in that case produces a misleading 403
-    // even when a valid API key has been configured.
-    if let Some(response) = test_search_endpoint(&def, &client).await? {
-        if !response.status().is_success() {
-            return Err(response_error(
-                &def,
-                &response,
-                "search authentication test",
-            ));
-        }
-        return Ok(format!("{} · API authentication OK", def.name));
+    if map_get(&def.yaml, "search").is_some() {
+        probe_search(&def, &client).await?;
+        record_success(&def);
+        return Ok(format!("{} · search OK", def.name));
     }
 
     let response = client
@@ -902,91 +895,19 @@ pub async fn test_indexer(state: &AppState, indexer_id: &str) -> Result<String, 
     }
 }
 
-async fn test_search_endpoint(
-    def: &Definition,
-    client: &Client,
-) -> Result<Option<reqwest::Response>, String> {
-    let Some(search) = map_get(&def.yaml, "search") else {
-        return Ok(None);
+async fn probe_search(def: &Definition, client: &Client) -> Result<(), String> {
+    let ctx = SearchContext {
+        keywords: "Ubuntu".into(),
+        alternate_keywords: None,
+        tmdb_id: None,
+        imdb_id: None,
+        tvdb_id: None,
+        media_type: "all".into(),
+        year: None,
+        season: None,
+        episode: None,
     };
-    let Some(path_block) = search_paths(search).into_iter().next() else {
-        return Ok(None);
-    };
-
-    let template = TemplateContext {
-        config: def.config.clone(),
-        categories: Vec::new(),
-        ..Default::default()
-    };
-    let headers = rendered_headers(map_get(search, "headers"), &template)
-        .into_iter()
-        .chain(rendered_headers(map_get(&path_block, "headers"), &template))
-        .collect::<Vec<_>>();
-    if headers.is_empty() {
-        return Ok(None);
-    }
-
-    let raw_path = yaml_string(map_get(&path_block, "path")).unwrap_or_default();
-    let url = absolute_url(&def.base_url, &render_template(&raw_path, &template))?;
-    let method = yaml_string(map_get(&path_block, "method"))
-        .unwrap_or_else(|| "get".into())
-        .to_lowercase();
-    let mut inputs = yaml_mapping_strings(map_get(search, "inputs"), &template);
-    if !map_get(&path_block, "inheritinputs")
-        .and_then(Value::as_bool)
-        .unwrap_or(true)
-    {
-        inputs.clear();
-    }
-    inputs.extend(yaml_mapping_strings(
-        map_get(&path_block, "inputs"),
-        &template,
-    ));
-
-    let response = if method == "post" {
-        let mut request = client.post(url).form(
-            &inputs
-                .iter()
-                .filter(|(key, _)| key != "$raw")
-                .cloned()
-                .collect::<Vec<_>>(),
-        );
-        for (key, value) in &headers {
-            request = request.header(key, value);
-        }
-        request.send().await
-    } else {
-        let mut parsed = Url::parse(&url).map_err(|e| e.to_string())?;
-        {
-            let mut query = parsed.query_pairs_mut();
-            for (key, value) in &inputs {
-                if key != "$raw" && !value.is_empty() {
-                    query.append_pair(key, value);
-                }
-            }
-        }
-        let mut final_url = parsed.to_string();
-        if let Some((_, raw)) = inputs.iter().find(|(key, _)| key == "$raw")
-            && !raw.is_empty()
-        {
-            final_url.push(if final_url.contains('?') { '&' } else { '?' });
-            final_url.push_str(raw.trim_start_matches('?').trim_start_matches('&'));
-        }
-        let mut request = client.get(final_url);
-        for (key, value) in &headers {
-            request = request.header(key, value);
-        }
-        request.send().await
-    }
-    .map_err(|error| {
-        format!(
-            "Error HTTP en {}: {}",
-            def.name,
-            sanitize_reqwest_error(&error)
-        )
-    })?;
-
-    Ok(Some(response))
+    search_indexer_once(def, client, &ctx, &ctx.keywords).await.map(|_| ())
 }
 
 /// Whether `candidate` belongs to the indexer's own site and may receive its
